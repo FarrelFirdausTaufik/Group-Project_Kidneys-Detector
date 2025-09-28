@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CNN Model Image Processor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .upload-section {
+            background: #f8f9fa;
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+
+        .upload-section:hover {
+            border-color: #764ba2;
+            background: #f0f1ff;
+            transform: translateY(-2px);
+        }
+
+        .upload-section.dragover {
+            border-color: #764ba2;
+            background: #e8f0ff;
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            font-size: 1.2rem;
+            color: #666;
+            margin-bottom: 15px;
+        }
+
+        .upload-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .image-preview {
+            display: none;
+            margin: 30px 0;
+            text-align: center;
+        }
+
+        .preview-container {
+            position: relative;
+            display: inline-block;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        #previewImage {
+            max-width: 300px;
+            max-height: 300px;
+            width: auto;
+            height: auto;
+            display: block;
+        }
+
+        #preprocessedCanvas {
+            width: 180px;
+            height: 180px;
+            image-rendering: pixelated;
+        }
+
+        .preview-container h4 {
+            text-align: center;
+            margin-bottom: 10px;
+            color: #555;
+            font-size: 1rem;
+        }
+
+        .image-info {
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 8px;
+            display: inline-block;
+        }
+
+        .process-section {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 15px;
+            padding: 30px;
+            margin: 30px 0;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .process-btn {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 25px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: block;
+            margin: 20px auto;
+        }
+
+        .process-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+        }
+
+        .process-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results-section {
+            background: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 15px;
+            padding: 30px;
+            margin: 30px 0;
+            display: none;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .result-item {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .confidence-bar {
+            background: #e9ecef;
+            height: 20px;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .confidence-fill {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            color: #333;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .model-info {
+            background: #e8f0ff;
+            border: 1px solid #667eea;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .clear-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            float: right;
+            transition: all 0.3s ease;
+        }
+
+        .clear-btn:hover {
+            background: #c82333;
+            transform: translateY(-1px);
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                padding: 20px;
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .upload-section {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 CNN Model Image Processor</h1>
+        
+        <!-- Upload Section -->
+        <div class="upload-section" id="uploadArea">
+            <div class="upload-icon">📸</div>
+            <div class="upload-text">Drag and drop your image here or click to upload</div>
+            <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+                Choose Image
+            </button>
+            <input type="file" id="fileInput" accept="image/*" multiple>
+        </div>
+
+        <!-- Image Preview -->
+        <div class="image-preview" id="imagePreview">
+            <h3 class="section-title">📋 Image Preview</h3>
+            <div style="display: flex; gap: 20px; justify-content: center; flex-wrap: wrap;">
+                <div>
+                    <h4>Original Image</h4>
+                    <div class="preview-container">
+                        <img id="previewImage" alt="Preview">
+                    </div>
+                </div>
+                <div>
+                    <h4>Model Input (180×180 Grayscale)</h4>
+                    <div class="preview-container">
+                        <canvas id="preprocessedCanvas" width="180" height="180" style="border: 2px solid #667eea; border-radius: 8px;"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="image-info" id="imageInfo"></div>
+            <button class="clear-btn" onclick="clearImage()">Clear Image</button>
+        </div>
+
+        <!-- Model Information -->
+        <div class="process-section">
+            <h3 class="section-title">🤖 CNN Model Processing</h3>
+            <div class="model-info">
+                <strong>Model Status:</strong> <span id="modelStatus">Ready</span><br>
+                <strong>Input Size:</strong> 180×180 grayscale<br>
+                <strong>Classes:</strong> 4-class classification<br>
+                <strong>Architecture:</strong> CNN with 3 Conv2D layers + Dense layers<br>
+                <strong>Processing:</strong> Images auto-converted to grayscale and resized
+            </div>
+            <button class="process-btn" id="processBtn" onclick="processImage()" disabled>
+                🚀 Process with CNN Model
+            </button>
+        </div>
+
+        <!-- Loading -->
+        <div class="loading" id="loadingSection">
+            <div class="spinner"></div>
+            <div>Processing image with CNN model...</div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="results-section" id="resultsSection">
+            <h3 class="section-title">📊 Prediction Results</h3>
+            <div id="resultsContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        let uploadedImage = null;
+        let currentFile = null;
+
+        // File upload handling
+        const fileInput = document.getElementById('fileInput');
+        const uploadArea = document.getElementById('uploadArea');
+        const imagePreview = document.getElementById('imagePreview');
+        const previewImage = document.getElementById('previewImage');
+        const imageInfo = document.getElementById('imageInfo');
+        const processBtn = document.getElementById('processBtn');
+
+        // Drag and drop functionality
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        uploadArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Please select a valid image file');
+                return;
+            }
+
+            currentFile = file;
+            const reader = new FileReader();
+            
+            reader.onload = (e) => {
+                uploadedImage = e.target.result;
+                previewImage.src = uploadedImage;
+                
+                // Show preprocessed version when image loads
+                previewImage.onload = () => {
+                    showPreprocessedImage();
+                };
+                
+                imagePreview.style.display = 'block';
+                
+                // Display image info
+                const sizeKB = (file.size / 1024).toFixed(2);
+                imageInfo.innerHTML = `
+                    <strong>File:</strong> ${file.name}<br>
+                    <strong>Size:</strong> ${sizeKB} KB<br>
+                    <strong>Type:</strong> ${file.type}<br>
+                    <strong>Processing:</strong> Converted to 180×180 grayscale for model input
+                `;
+                
+                processBtn.disabled = false;
+                document.getElementById('modelStatus').textContent = 'Ready to process';
+            };
+            
+            reader.readAsDataURL(file);
+        }
+
+        // Show preprocessed image in canvas
+        function showPreprocessedImage() {
+            const canvas = document.getElementById('preprocessedCanvas');
+            const ctx = canvas.getContext('2d');
+            const img = document.getElementById('previewImage');
+            
+            // Draw resized image
+            ctx.drawImage(img, 0, 0, 180, 180);
+            
+            // Convert to grayscale
+            const imageData = ctx.getImageData(0, 0, 180, 180);
+            const data = imageData.data;
+            
+            for (let i = 0; i < data.length; i += 4) {
+                const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+                data[i] = gray;     // Red
+                data[i + 1] = gray; // Green  
+                data[i + 2] = gray; // Blue
+                // Alpha channel (i + 3) stays the same
+            }
+            
+            ctx.putImageData(imageData, 0, 0);
+        }
+
+        function clearImage() {
+            uploadedImage = null;
+            currentFile = null;
+            imagePreview.style.display = 'none';
+            document.getElementById('resultsSection').style.display = 'none';
+            processBtn.disabled = true;
+            document.getElementById('modelStatus').textContent = 'Ready';
+            fileInput.value = '';
+        }
+
+        // Image preprocessing function for your model
+        async function preprocessImage(imageElement) {
+            return new Promise((resolve) => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                // Set canvas size to model input size (180x180)
+                canvas.width = 180;
+                canvas.height = 180;
+                
+                // Draw and resize image
+                ctx.drawImage(imageElement, 0, 0, 180, 180);
+                
+                // Get image data and convert to grayscale
+                const imageData = ctx.getImageData(0, 0, 180, 180);
+                const data = imageData.data;
+                const grayscaleData = new Float32Array(180 * 180);
+                
+                // Convert RGBA to grayscale and normalize (0-1)
+                for (let i = 0; i < data.length; i += 4) {
+                    const gray = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) / 255.0;
+                    grayscaleData[i / 4] = gray;
+                }
+                
+                resolve(grayscaleData);
+            });
+        }
+
+        // CNN Model Processing Function
+        async function processImage() {
+            if (!uploadedImage) return;
+
+            // Show loading
+            document.getElementById('loadingSection').style.display = 'block';
+            document.getElementById('resultsSection').style.display = 'none';
+            processBtn.disabled = true;
+
+            try {
+                // ==========================================
+                // 🔥 YOUR KERAS CNN MODEL INTEGRATION 🔥
+                // ==========================================
+                
+                const imageElement = document.getElementById('previewImage');
+                
+                // Preprocess image for your model (180x180 grayscale)
+                const preprocessedData = await preprocessImage(imageElement);
+                
+                // OPTION 1: TensorFlow.js (if you convert your Keras model)
+                // First convert your model: tensorflowjs_converter --input_format=keras your_model.h5 ./web_model/
+                // 
+                // const model = await tf.loadLayersModel('./web_model/model.json');
+                // const tensor = tf.tensor4d(preprocessedData, [1, 180, 180, 1]);
+                // const predictions = await model.predict(tensor).data();
+                // tensor.dispose(); // Clean up memory
+                // 
+                // // Convert predictions to results format
+                // const classNames = ['Class_0', 'Class_1', 'Class_2', 'Class_3']; // Replace with your actual class names
+                // const results = Array.from(predictions).map((confidence, index) => ({
+                //     label: classNames[index],
+                //     confidence: confidence
+                // })).sort((a, b) => b.confidence - a.confidence);
+
+                // OPTION 2: Backend API (Recommended for Keras models)
+                // Create a Flask/FastAPI backend that loads your Keras model
+                // 
+                // const formData = new FormData();
+                // formData.append('image', currentFile);
+                // const response = await fetch('/api/predict', {
+                //     method: 'POST',
+                //     body: formData,
+                //     headers: {
+                //         'Accept': 'application/json'
+                //     }
+                // });
+                // const results = await response.json();
+
+                // OPTION 3: Send preprocessed data to backend
+                // const response = await fetch('/api/predict', {
+                //     method: 'POST',
+                //     headers: {
+                //         'Content-Type': 'application/json',
+                //     },
+                //     body: JSON.stringify({
+                //         image_data: Array.from(preprocessedData),
+                //         shape: [1, 180, 180, 1]
+                //     })
+                // });
+                // const results = await response.json();
+
+                // ==========================================
+                // MOCK RESULTS FOR YOUR 4-CLASS MODEL
+                // Replace this with your actual model results
+                // ==========================================
+                console.log('Preprocessed image shape:', [1, 180, 180, 1]);
+                console.log('Preprocessed data sample:', preprocessedData.slice(0, 10));
+                
+                await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate processing time
+                
+                // Mock results for 4-class classification (replace with your actual class names)
+                const mockResults = [
+                    { label: 'Cyst', confidence: 0.45 },
+                    { label: 'Normal', confidence: 0.30 },
+                    { label: 'Stone', confidence: 0.15 },
+                    { label: 'Tumor', confidence: 0.10 }
+                ].sort((a, b) => b.confidence - a.confidence);
+
+                displayResults(mockResults);
+
+            } catch (error) {
+                console.error('Error processing image:', error);
+                alert('Error processing image. Please check console for details.');
+            } finally {
+                document.getElementById('loadingSection').style.display = 'none';
+                processBtn.disabled = false;
+            }
+        }
+
+        function displayResults(results) {
+            const resultsContainer = document.getElementById('resultsContainer');
+            const resultsSection = document.getElementById('resultsSection');
+            
+            resultsContainer.innerHTML = '';
+            
+            results.forEach((result, index) => {
+                const resultItem = document.createElement('div');
+                resultItem.className = 'result-item';
+                
+                const confidencePercent = (result.confidence * 100).toFixed(1);
+                
+                resultItem.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                        <strong>${result.label}</strong>
+                        <span>${confidencePercent}%</span>
+                    </div>
+                    <div class="confidence-bar">
+                        <div class="confidence-fill" style="width: ${confidencePercent}%"></div>
+                    </div>
+                `;
+                
+                resultsContainer.appendChild(resultItem);
+            });
+            
+            resultsSection.style.display = 'block';
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('🧠 Keras CNN Model Website initialized');
+            console.log('📊 Model Configuration:');
+            console.log('  - Input: 180×180 grayscale images');
+            console.log('  - Output: 4-class classification');
+            console.log('  - Architecture: Sequential CNN');
+            console.log('🚀 Ready to integrate your Keras model!');
+            console.log('💡 See comments in processImage() function for integration options');
+        });
+    </script>
+</body>
+</html>
